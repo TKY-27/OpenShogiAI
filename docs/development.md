@@ -34,6 +34,16 @@ Cargo outputs stay in `target/`, while `.venv/` and `.uv-cache/` hold Python vir
 
 ## Verification and CI Scope
 
+`python-lock.yml` runs `uv lock --check` offline on pull requests and pushes to `main`.
+When updating a dependency for a security fix, raise its minimum version in
+`pyproject.toml` (use `tool.uv.constraint-dependencies` for transitive packages),
+regenerate `uv.lock` with `uv lock`, and run `make check`. The lock check enforces
+the declared minimums. Keep Dependabot alerts enabled for new advisories.
+
+The committed development Wasm was built with Rust 1.94.1. To reproduce it with
+that toolchain and its `wasm32-unknown-unknown` target installed, run
+`RUSTUP_TOOLCHAIN=1.94.1 make check`.
+
 `make check` verifies generated development bindings against the locked toolchain alongside repository boundary, license-scope, provenance, and link checks. `.github/workflows/native-usi.yml` runs native USI build and test checks in GitHub Actions; full Wasm regeneration and local model smoke tests (`make check`, `make frozen-smoke`) are run locally.
 
 ## Local Computation-Control Prototype

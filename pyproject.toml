@@ -15,12 +15,14 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest>=8.4,<10",
+    "pytest>=9.0.3,<10",
     "ruff>=0.12,<1",
 ]
 
 [tool.uv]
 package = false
+# Keep the security fixes when resolving PyTorch's transitive dependencies.
+constraint-dependencies = ["filelock>=4.3.0", "setuptools>=84.1.0"]
 
 [tool.pytest.ini_options]
 addopts = ["--strict-config", "--strict-markers", "-ra"]

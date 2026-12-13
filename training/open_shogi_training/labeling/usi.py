@@ -325,6 +325,7 @@ class _RssMonitor:
         self._limit_bytes = limit_bytes
         self._poll_seconds = poll_ms / 1_000
         self._stop = threading.Event()
+        self._first_check = threading.Event()
         self._lock = threading.Lock()
         self._failure: str | None = None
         self._peak = 0
@@ -348,6 +349,13 @@ class _RssMonitor:
         if failure is not None:
             raise USIResourceError(failure)
 
+    def wait_for_first_check(self, deadline: float) -> None:
+        if not self._first_check.wait(timeout=deadline - time.monotonic()):
+            raise USIResourceError("initial teacher RSS measurement timed out")
+        self.check()
+        if self._process.poll() is not None:
+            raise USIProcessError("teacher exited during startup")
+
     def _run(self) -> None:
         while not self._stop.is_set() and self._process.poll() is None:
             try:
@@ -365,10 +373,10 @@ class _RssMonitor:
                         self._process.wait(timeout=_RSS_EXIT_GRACE_SECONDS)
                 if self._process.poll() is None:
                     self._fail(str(error), self._observed_identities)
-                return
+                break
             except USIResourceError as error:
                 self._fail(str(error), self._observed_identities)
-                return
+                break
             if rss_bytes is None or not process_identities:
                 if self._process.poll() is None:
                     with contextlib.suppress(subprocess.TimeoutExpired):
@@ -379,7 +387,7 @@ class _RssMonitor:
                             "process was alive",
                             self._observed_identities,
                         )
-                return
+                break
             self._observed_identities.update(process_identities)
             with self._lock:
                 self._peak = max(self._peak, rss_bytes)
@@ -389,8 +397,10 @@ class _RssMonitor:
                     f"observed={rss_bytes}, limit={self._limit_bytes}",
                     self._observed_identities,
                 )
-                return
+                break
+            self._first_check.set()
             self._stop.wait(self._poll_seconds)
+        self._first_check.set()
 
     def _fail(self, message: str, process_identities: dict[int, str]) -> None:
         with self._lock:
@@ -616,6 +626,7 @@ class USIEngine:
             poll_ms=self.config.benchmark.rss_poll_ms,
             isolate_process_group=self._isolate_process_group,
         )
+        rss_deadline = time.monotonic() + self.config.timeouts.startup_ms / 1_000
         self._rss_monitor.start()
         try:
             self._send("usi")
@@ -627,6 +638,8 @@ class USIEngine:
                 rendered = str(value).lower() if isinstance(value, bool) else str(value)
                 self._send(f"setoption name {name} value {rendered}")
             self._ready()
+            # A fast handshake can finish during the monitor's process-exit grace period.
+            self._rss_monitor.wait_for_first_check(rss_deadline)
             self._assert_executable_unchanged()
             self.identity = identity
             return identity
