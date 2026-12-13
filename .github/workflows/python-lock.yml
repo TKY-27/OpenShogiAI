@@ -16,10 +16,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: latest-known
-          require-checksums: true
-          enable-cache: false
+      - name: Verify the pinned uv release
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --retry 2 \
+            https://github.com/astral-sh/uv/releases/download/0.13.14/uv-x86_64-unknown-linux-gnu.tar.gz -o uv.tar.gz
+          echo '7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595  uv.tar.gz' | sha256sum --check
+          tar -xzf uv.tar.gz uv-x86_64-unknown-linux-gnu/uv
       - name: Check dependency constraints without installing training packages
-        run: uv lock --check --offline --no-build --no-python-downloads
+        run: '"$RUNNER_TEMP/uv-x86_64-unknown-linux-gnu/uv" lock --check --offline --no-build --no-python-downloads'
