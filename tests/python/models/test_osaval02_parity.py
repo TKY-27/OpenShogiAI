@@ -78,7 +78,6 @@ def _run_wasm(model_path: Path) -> dict[str, Any]:
     completed = subprocess.run(
         [
             "node",
-            "--experimental-default-type=module",
             "scripts/osaval02_wasm_infer.mjs",
             os.fspath(model_path),
             os.fspath(CORPUS_PATH),
@@ -269,7 +268,6 @@ def test_native_and_wasm_loaders_fail_closed_on_corruption(tmp_path: Path) -> No
         wasm = subprocess.run(
             [
                 "node",
-                "--experimental-default-type=module",
                 "scripts/osaval02_wasm_infer.mjs",
                 os.fspath(model_path),
                 os.fspath(CORPUS_PATH),
@@ -279,8 +277,12 @@ def test_native_and_wasm_loaders_fail_closed_on_corruption(tmp_path: Path) -> No
             text=True,
             timeout=120,
         )
-        assert native.returncode != 0
+        assert native.returncode == 2, native.stderr
+        assert native.stderr.startswith("model validation failed: "), native.stderr
         assert wasm.returncode != 0
+        assert any(
+            line.startswith("Error: ") and "OSAVAL02" in line for line in wasm.stderr.splitlines()
+        ), wasm.stderr
 
 
 @pytest.mark.parametrize("variant", [VARIANT_PAIR, VARIANT_PRIMARY])

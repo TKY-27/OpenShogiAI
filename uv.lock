@@ -2,6 +2,12 @@ version = 1
 revision = 5
 requires-python = "==3.12.*"
 
+[manifest]
+constraints = [
+    { name = "filelock", specifier = ">=4.3.0" },
+    { name = "setuptools", specifier = ">=84.1.0" },
+]
+
 [[package]]
 name = "colorama"
 version = "0.4.6"
@@ -352,7 +358,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pytest", specifier = ">=8.4,<10" },
+    { name = "pytest", specifier = ">=9.0.3,<10" },
     { name = "ruff", specifier = ">=0.12,<1" },
 ]
 

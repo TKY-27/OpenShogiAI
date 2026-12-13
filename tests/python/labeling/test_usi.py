@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -97,6 +98,33 @@ def test_live_teacher_rss_monitor_fails_closed_and_kills_on_unavailable_or_over_
             engine.start()
 
         assert engine.pid is None
+
+
+def test_teacher_ready_before_first_rss_result_does_not_bypass_startup_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config, _, _ = make_fake_project(tmp_path)
+    engine = USIEngine(config, tmp_path)
+    ready = threading.Event()
+    handshake = engine._ready
+
+    def signal_ready() -> None:
+        handshake()
+        ready.set()
+
+    def unavailable(_pid: int, *, retained_identities):
+        assert ready.wait(timeout=5)
+        return None, {}
+
+    monkeypatch.setattr(engine, "_ready", signal_ready)
+    monkeypatch.setattr(usi_module, "_teacher_process_tree_rss_bytes", unavailable)
+    try:
+        with pytest.raises(USIResourceError, match="measurement became unavailable"):
+            engine.start()
+        assert engine.pid is None
+        assert engine.identity is None
+    finally:
+        engine.close()
 
 
 def test_teacher_rss_retains_an_escaped_reparented_descendant_and_rejects_pid_reuse(
